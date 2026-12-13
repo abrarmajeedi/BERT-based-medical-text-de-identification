@@ -56,6 +56,11 @@ class NERDataset(Dataset):
         
         labels = [-100] * MAX_LEN
         offsets = encoding["offset_mapping"][0].tolist()
+
+        o_label_id = LABEL2ID["O"]
+        for i, (tok_start, tok_end) in enumerate(offsets):
+            if tok_start != tok_end:  # Пропускаем [CLS], [SEP], [PAD]
+                labels[i] = o_label_id
         
         # Проходим по сущностям и размечаем токены
         for ent in entities:
