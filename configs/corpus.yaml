@@ -1,0 +1,12 @@
+num_groups: 50
+num_negative: 40
+num_positive: 160
+seed: 42
+split_groups:
+  test: 8
+  train: 35
+  val: 7
+split_records:
+  test: 31
+  train: 147
+  val: 22
