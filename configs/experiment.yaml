@@ -1,0 +1,80 @@
+environment:
+  os: "Windows (win32, 64-bit)"
+  python: "3.12.9"
+  device: "cpu"
+  gpu: "none (CUDA unavailable)"
+  libraries:
+    torch: "2.15.0"
+    transformers: "5.27.1"
+    tokenizers: "0.23.3"
+    datasets: "5.2.0"
+    huggingface_hub: "2.7.0"
+    numpy: "2.5.5"
+    scikit-learn: "1.10.0"
+    pandas: "3.1.2"
+    seqeval: "1.2.2"
+    pytest: "9.2.0"
+
+corpus:
+  script: "src/generate_corpus.py"
+  seed: 42
+  num_positive: 160
+  num_negative: 40
+  total_records: 200
+  num_groups: 50
+  split_policy: "group-based (patient_XX), 70/15/15"
+  splits:
+    train: { groups: 35, records: 147 }
+    val: { groups: 7, records: 22 }
+    test: { groups: 8, records: 31 }
+
+models:
+  rubert:
+    checkpoint: "DeepPavlov/rubert-base-cased"
+    tokenizer: "AutoTokenizer.from_pretrained('DeepPavlov/rubert-base-cased')"
+    revision: "not pinned (resolved from HF cache)"
+    train_script: "src/train_rubert.py"
+    eval_script: "src/evaluate_rubert.py"
+    weights: "runs/rubert_ner.pth"
+  scibert:
+    checkpoint: "allenai/scibert_scivocab_uncased"
+    tokenizer: "AutoTokenizer.from_pretrained('allenai/scibert_scivocab_uncased')"
+    revision: "not pinned (resolved from HF cache)"
+    train_script: "src/train_scibert.py"
+    eval_script: "src/evaluate_scibert.py"
+    weights: "runs/scibert_ner.pth"
+
+training:
+  seed: 42
+  max_len: 128
+  batch_size: 16
+  epochs: 3
+  learning_rate: 3.0e-5
+  optimizer: "torch.optim.AdamW (default eps=1e-8, weight_decay=0.01)"
+  scheduler: "get_linear_schedule_with_warmup (warmup=0, total_steps=len(train_loader)*epochs)"
+  weight_decay: "default AdamW (0.01), not explicitly set"
+  grad_clip_norm:
+    rubert: 1.0
+    scibert: "not applied"
+  padding: "max_length"
+  truncation: true
+  label_strategy: "offset_mapping; real tokens=O, special/pad=-100; entity spans overwritten with B- (first) and I- (rest)"
+  checkpoint_selection:
+    required: "entity-level F1 or recall of critical classes on val"
+    implemented: "last epoch saved; val loss and token accuracy logged; entity-level selection not implemented"
+  test_usage: "final evaluation only"
+
+evaluation:
+  matching: "strict (exact start, end, label)"
+  metrics:
+    - "micro P/R/F1"
+    - "macro P/R/F1"
+    - "per-class P/R/F1"
+    - "token accuracy"
+    - "confusion matrix"
+    - "boundary errors"
+    - "FN per class"
+  bootstrap:
+    iterations: 1000
+    seed: 42
+    ci: "95% (2.5%, 97.5%)"
