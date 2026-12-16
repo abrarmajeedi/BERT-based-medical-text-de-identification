@@ -27,6 +27,21 @@ def predict(text, tokenizer, model):
         preds = torch.argmax(model(**inputs).logits, dim=-1)[0].cpu().tolist()
     return extract_entities_from_predictions(preds, offsets, ID2LABEL)
 
+CLINICAL_CANDIDATES = [
+    "Анализ № 123456: гемоглобин 140 г/л.",
+    "Клинический анализ крови № 456789: лейкоциты 6.5 × 10^9/л.",
+    "Анализ мочи: лейкоциты 5-6 в п/з, белок 0.033 г/л.",
+    "Анализ мочи: лейкоциты 4-9 × 10^9/л.",
+    "ЭКГ: ЧСС 75 уд/мин, PQ 0.16 с, QRS 0.08 с.",
+    "АД 120/80 мм рт. ст., пульс 72 уд/мин, ЧДД 16.",
+    "АЧТВ 28-35 с, МНО 1.1.",
+    "Дозировка 250 мг 2 раза в день, курс 10 дней.",
+    "Температура 37.5 °C, давление 120/80.",
+    "Сахар 5.5 ммоль/л, холестерин 4.2 ммоль/л.",
+    "Рентген грудной клетки № 7890 от 14.04: без патологии.",
+    "Консультация кардиолога, ЭКГ № 1234-56.",
+]
+
 def find_negative_fp(tokenizer, model):
     with open("data/synthetic/test.jsonl", "r", encoding="utf-8") as f:
         for line in f:
@@ -35,7 +50,12 @@ def find_negative_fp(tokenizer, model):
                 pred = predict(rec["text"], tokenizer, model)
                 if pred:
                     return rec["text"], pred
-    return "Дозировка 250 мг 2 раза в день, курс 10 дней.", []
+    for text in CLINICAL_CANDIDATES:
+        pred = predict(text, tokenizer, model)
+        print(f"[case8] {text!r} -> {pred}")
+        if pred:
+            return text, pred
+    return CLINICAL_CANDIDATES[0], []
 
 def main():
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
@@ -79,10 +99,7 @@ def main():
 
     lines = ["# Галерея ошибок и маскирования (синтетика)\n"]
     for idx, (title, text, gold) in enumerate(cases):
-        if idx == 7:
-            pred = pred8
-        else:
-            pred = predict(text, tokenizer, model)
+        pred = pred8 if idx == 7 else predict(text, tokenizer, model)
         regex_pred = regex_extract(text)
 
         lines.append(f"## {title}\n")
